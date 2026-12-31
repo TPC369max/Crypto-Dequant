@@ -1,0 +1,90 @@
+[global]
+compress = true
+split_size_mb = 80
+verify_after_encrypt = true
+verify_reenter = true
+key_binding = bound_all
+write_manifest = true
+exclude_git = true
+tmp_dir =
+
+; ==================== 第 1 层（最内层）：UTF-16大端 + SHA3-512连跑3轮 + 截96位 + 单遍止步微调 + AES-GCM ====================
+[layer_1]
+passphrase =
+prompt_passphrase = true
+encoding = utf-16-be
+strip_input = true
+
+hash_algo = sha3_512
+xof_bytes = 64
+allow_legacy_hash = false
+hash_rounds = 3
+hash_format = hex_lower
+slice_len = 96
+
+enable_tweak = true
+global_map = 3:9, 7:0
+seq_map = a:W,X,Y | f:$,%
+overflow_mode = stop
+case_sensitive = true
+single_pass = true
+
+cipher = AES-256-GCM
+chunk_size_mb = 4
+argon2_mem_kib = 1048576
+argon2_iters = 10
+argon2_lanes = 4
+
+; ==================== 第 2 层（中间层）：Unicode转义 + SHAKE256(48B) + Base64 + 忽略大小写接力循环微调 + ChaCha20 ====================
+[layer_2]
+passphrase =
+prompt_passphrase = true
+encoding = unicode_escape
+strip_input = false
+
+hash_algo = shake_256
+xof_bytes = 48
+allow_legacy_hash = false
+hash_rounds = 2
+hash_format = base64
+slice_len = 0
+
+enable_tweak = true
+global_map = +:_, /:!, 0:Z
+seq_map = A:m,n,p | e:9,8
+overflow_mode = cycle
+case_sensitive = false
+single_pass = false
+
+cipher = CHACHA20-POLY1305
+chunk_size_mb = 4
+argon2_mem_kib = 1048576
+argon2_iters = 10
+argon2_lanes = 4
+
+; ==================== 第 3 层（最外层）：UTF-8带BOM + MD5显式放行 + 大写Hex + 关微调 + 512位双密钥AES-SIV ====================
+[layer_3]
+passphrase =
+prompt_passphrase = true
+encoding = utf-8-sig
+strip_input = false
+
+hash_algo = md5
+xof_bytes = 64
+allow_legacy_hash = true
+hash_rounds = 1
+hash_format = hex_upper
+slice_len = 0
+
+enable_tweak = false
+global_map =
+seq_map =
+overflow_mode = stop
+case_sensitive = true
+single_pass = true
+
+cipher = AES-256-SIV
+chunk_size_mb = 4
+argon2_mem_kib = 1048576
+argon2_iters = 10
+argon2_lanes = 4
